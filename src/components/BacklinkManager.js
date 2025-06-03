@@ -10,6 +10,10 @@ const BacklinkManager = () => {
         domainAuthority: '',
         spamScore: '',
         backlinkType: '',
+        niche: '',
+        status: '',
+        createdBy: '',
+        notes: ''
     });
     const [editingBacklink, setEditingBacklink] = useState(null);
 
@@ -35,17 +39,33 @@ const BacklinkManager = () => {
     };
 
     // Add a new backlink
+    const [error, setError] = useState('');
+
     const addBacklink = async (e) => {
         e.preventDefault();
         try {
-            console.log("start");
+            setError('');
             await axios.post(API_URL, newBacklink);
             fetchBacklinks();
-            setNewBacklink({ url: '', domainAuthority: '', spamScore: '', backlinkType: '' });
+            setNewBacklink({
+                url: '',
+                domainAuthority: '',
+                spamScore: '',
+                backlinkType: '',
+                niche: '',
+                status: '',
+                createdBy: '',
+                notes: ''
+            });
         } catch (error) {
-            console.error("Error adding backlink", error);
-        }
-    };
+            if (error.response?.data?.message) {
+                setError(error.response.data.message);
+            } else {
+                setError('Error adding backlink');
+            }
+    }
+};
+
 
     // Edit a backlink
     const editBacklink = (backlink) => {
@@ -111,8 +131,42 @@ const BacklinkManager = () => {
                     placeholder="Backlink Type (e.g., DoFollow, NoFollow)"
                     required
                 />
+                <input
+                    type="text"
+                    name="niche"
+                    value={editingBacklink ? editingBacklink.niche : newBacklink.niche}
+                    onChange={editingBacklink ? (e) => setEditingBacklink({ ...editingBacklink, niche: e.target.value }) : handleInputChange}
+                    placeholder="Industry/Niche"
+                    required
+                />
+                <input
+                    type="text"
+                    name="status"
+                    value={editingBacklink ? editingBacklink.status : newBacklink.status}
+                    onChange={editingBacklink ? (e) => setEditingBacklink({ ...editingBacklink, status: e.target.value }) : handleInputChange}
+                    placeholder="Status (Verified, Not Verified, etc.)"
+                    required
+                />
+                <input
+                    type="text"
+                    name="createdBy"
+                    value={editingBacklink ? editingBacklink.createdBy : newBacklink.createdBy}
+                    onChange={editingBacklink ? (e) => setEditingBacklink({ ...editingBacklink, createdBy: e.target.value }) : handleInputChange}
+                    placeholder="Created By"
+                    required
+                />
+                <input
+                    type="text"
+                    name="notes"
+                    value={editingBacklink ? editingBacklink.notes : newBacklink.notes}
+                    onChange={editingBacklink ? (e) => setEditingBacklink({ ...editingBacklink, notes: e.target.value }) : handleInputChange}
+                    placeholder="Notes/Comments"
+                />
+
                 <button type="submit">{editingBacklink ? "Update Backlink" : "Add Backlink"}</button>
             </form>
+            {error && <p style={{ color: 'red' }}>{error}</p>}
+
 
             <ul>
                 {backlinks.map((backlink) => (
@@ -122,6 +176,11 @@ const BacklinkManager = () => {
                             <strong>Domain Authority:</strong> {backlink.domainAuthority} <br />
                             <strong>Spam Score:</strong> {backlink.spamScore} <br />
                             <strong>Backlink Type:</strong> {backlink.backlinkType} <br />
+                            <strong>Niche:</strong> {backlink.niche} <br />
+                            <strong>Status:</strong> {backlink.status} <br />
+                            <strong>Created By:</strong> {backlink.createdBy} <br />
+                            <strong>Notes:</strong> {backlink.notes} <br />
+
                             <button onClick={() => editBacklink(backlink)}>Edit</button>
                             <button onClick={() => deleteBacklink(backlink._id)}>Delete</button>
                         </p>
