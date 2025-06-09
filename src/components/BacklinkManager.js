@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import { Container, Form, Button, Row, Col, Alert, Table, Pagination } from 'react-bootstrap';
+import { FaPlus, FaMinus } from 'react-icons/fa';
 
 const API_URL = 'http://localhost:5000/api/backlinks';
 
@@ -16,30 +18,72 @@ const BacklinkManager = () => {
         notes: ''
     });
     const [editingBacklink, setEditingBacklink] = useState(null);
+    const [error, setError] = useState('');
+    const [searchUrl, setSearchUrl] = useState('');
+    const [filters, setFilters] = useState({
+        domainAuthority: '',
+        status: '',
+        backlinkType: '',
+        niche: ''
+    });
+    const [filteredBacklinks, setFilteredBacklinks] = useState([]);
+    const [filterApplied, setFilterApplied] = useState(false);
+    const [showForm, setShowForm] = useState(false);
 
-    // Fetch backlinks when component mounts
+    const [currentPage, setCurrentPage] = useState(1);
+    // const itemsPerPage = 10;
+    const [itemsPerPage, setItemsPerPage] = useState(5);
+
+
     useEffect(() => {
         fetchBacklinks();
     }, []);
 
-    // Fetch all backlinks
     const fetchBacklinks = async () => {
         try {
             const response = await axios.get(API_URL);
-            setBacklinks(response.data);
-            console.log(response.data);
+            setBacklinks(response.data.data);
+            setFilteredBacklinks(response.data.data);
         } catch (error) {
             console.error("Error fetching backlinks", error);
+            setError('Failed to fetch backlinks.');
         }
     };
 
-    // Handle form input changes
+    const fetchFilteredBacklinks = async () => {
+        setError('');
+        try {
+            let params = {};
+            if (searchUrl.trim()) params.url = searchUrl.trim();
+            if (filters.domainAuthority) params.domainAuthority = filters.domainAuthority;
+            if (filters.status) params.status = filters.status;
+            if (filters.backlinkType.trim()) params.backlinkType = filters.backlinkType.trim();
+            if (filters.niche) params.niche = filters.niche;
+
+            const noFiltersSelected = Object.keys(params).length === 0;
+            if (noFiltersSelected) {
+                setFilterApplied(false);
+                setFilteredBacklinks(backlinks);
+                setCurrentPage(1);
+                return;
+            }
+
+            const response = await axios.get(API_URL, { params });
+            if (response.data.data.length === 0) {
+                setError('No backlinks found for given criteria.');
+            }
+            setFilteredBacklinks(response.data.data);
+            setFilterApplied(true);
+            setCurrentPage(1);
+        } catch (error) {
+            console.error("Error fetching filtered backlinks", error);
+            setError('Error applying filters.');
+        }
+    };
+
     const handleInputChange = (e) => {
         setNewBacklink({ ...newBacklink, [e.target.name]: e.target.value });
     };
-
-    // Add a new backlink
-    const [error, setError] = useState('');
 
     const addBacklink = async (e) => {
         e.preventDefault();
@@ -57,137 +101,248 @@ const BacklinkManager = () => {
                 createdBy: '',
                 notes: ''
             });
+            setShowForm(false);
         } catch (error) {
             if (error.response?.data?.message) {
                 setError(error.response.data.message);
             } else {
                 setError('Error adding backlink');
             }
-    }
-};
-
-
-    // Edit a backlink
-    const editBacklink = (backlink) => {
-        setEditingBacklink(backlink);
+            setShowForm(false);
+        }
     };
 
-    // Update a backlink
+    const editBacklink = (backlink) => {
+        setEditingBacklink(backlink);
+        setShowForm(true);
+    };
+
     const updateBacklink = async (e) => {
         e.preventDefault();
         try {
             await axios.put(`${API_URL}/${editingBacklink._id}`, editingBacklink);
-            fetchBacklinks();
+            await fetchBacklinks();
             setEditingBacklink(null);
+            setShowForm(false);
+            setFilters({ domainAuthority: '', status: '', backlinkType: '', niche: '' });
+            setSearchUrl('');
+            setFilterApplied(false);
         } catch (error) {
             console.error("Error updating backlink", error);
+            setError('Failed to update backlink');
         }
     };
 
-    // Delete a backlink
-    const deleteBacklink = async (id) => {
-        try {
-            await axios.delete(`${API_URL}/${id}`);
-            fetchBacklinks();
-        } catch (error) {
-            console.error("Error deleting backlink", error);
-        }
-    };
+    const indexOfLast = currentPage * itemsPerPage;
+    const indexOfFirst = indexOfLast - itemsPerPage;
+    const currentBacklinks = filteredBacklinks.slice(indexOfFirst, indexOfLast);
+    const totalPages = Math.ceil(filteredBacklinks.length / itemsPerPage);
+
+    const paginate = (pageNumber) => setCurrentPage(pageNumber);
+
+    const renderPagination = () => (
+        <Pagination className="justify-content-center mt-3">
+            {[...Array(totalPages)].map((_, idx) => (
+                <Pagination.Item key={idx + 1} active={idx + 1 === currentPage} onClick={() => paginate(idx + 1)}>
+                    {idx + 1}
+                </Pagination.Item>
+            ))}
+        </Pagination>
+    );
 
     return (
-        <div>
-            <h1>SEO Backlinks Manager</h1>
+        <Container className="my-4">
+            <h2 className="mb-4 text-center">SEO Backlinks Manager</h2>
 
-            <form onSubmit={editingBacklink ? updateBacklink : addBacklink}>
-                <input
-                    type="text"
-                    name="url"
-                    value={editingBacklink ? editingBacklink.url : newBacklink.url}
-                    onChange={editingBacklink ? (e) => setEditingBacklink({ ...editingBacklink, url: e.target.value }) : handleInputChange}
-                    placeholder="URL"
-                    required
-                />
-                <input
-                    type="number"
-                    name="domainAuthority"
-                    value={editingBacklink ? editingBacklink.domainAuthority : newBacklink.domainAuthority}
-                    onChange={editingBacklink ? (e) => setEditingBacklink({ ...editingBacklink, domainAuthority: e.target.value }) : handleInputChange}
-                    placeholder="Domain Authority"
-                    required
-                />
-                <input
-                    type="number"
-                    name="spamScore"
-                    value={editingBacklink ? editingBacklink.spamScore : newBacklink.spamScore}
-                    onChange={editingBacklink ? (e) => setEditingBacklink({ ...editingBacklink, spamScore: e.target.value }) : handleInputChange}
-                    placeholder="Spam Score"
-                    required
-                />
-                <input
-                    type="text"
-                    name="backlinkType"
-                    value={editingBacklink ? editingBacklink.backlinkType : newBacklink.backlinkType}
-                    onChange={editingBacklink ? (e) => setEditingBacklink({ ...editingBacklink, backlinkType: e.target.value }) : handleInputChange}
-                    placeholder="Backlink Type (e.g., DoFollow, NoFollow)"
-                    required
-                />
-                <input
-                    type="text"
-                    name="niche"
-                    value={editingBacklink ? editingBacklink.niche : newBacklink.niche}
-                    onChange={editingBacklink ? (e) => setEditingBacklink({ ...editingBacklink, niche: e.target.value }) : handleInputChange}
-                    placeholder="Industry/Niche"
-                    required
-                />
-                <input
-                    type="text"
-                    name="status"
-                    value={editingBacklink ? editingBacklink.status : newBacklink.status}
-                    onChange={editingBacklink ? (e) => setEditingBacklink({ ...editingBacklink, status: e.target.value }) : handleInputChange}
-                    placeholder="Status (Verified, Not Verified, etc.)"
-                    required
-                />
-                <input
-                    type="text"
-                    name="createdBy"
-                    value={editingBacklink ? editingBacklink.createdBy : newBacklink.createdBy}
-                    onChange={editingBacklink ? (e) => setEditingBacklink({ ...editingBacklink, createdBy: e.target.value }) : handleInputChange}
-                    placeholder="Created By"
-                    required
-                />
-                <input
-                    type="text"
-                    name="notes"
-                    value={editingBacklink ? editingBacklink.notes : newBacklink.notes}
-                    onChange={editingBacklink ? (e) => setEditingBacklink({ ...editingBacklink, notes: e.target.value }) : handleInputChange}
-                    placeholder="Notes/Comments"
-                />
+            {error && <Alert variant={error.includes('Error') ? "danger" : "info"}>{error}</Alert>}
 
-                <button type="submit">{editingBacklink ? "Update Backlink" : "Add Backlink"}</button>
-            </form>
-            {error && <p style={{ color: 'red' }}>{error}</p>}
+            <Button
+                variant={showForm ? "secondary" : "success"}
+                className="mb-3"
+                onClick={() => {
+                    setShowForm(!showForm);
+                    if (!showForm) {
+                        setEditingBacklink(null);
+                        setNewBacklink({
+                            url: '',
+                            domainAuthority: '',
+                            spamScore: '',
+                            backlinkType: '',
+                            niche: '',
+                            status: '',
+                            createdBy: '',
+                            notes: ''
+                        });
+                    }
+                }}
+            >
+                {showForm ? <FaMinus /> : <FaPlus />}
+                 {/* {showForm ? "Hide Form" : "Add Backlink"} */}
+            </Button>
+
+            {showForm && (
+                <Form onSubmit={editingBacklink ? updateBacklink : addBacklink}>
+                    <Row className="g-3">
+                        {["url", "domainAuthority", "spamScore", "backlinkType", "niche", "status", "createdBy", "notes"].map((field, idx) => (
+                            <Col md={field === "notes" ? 12 : 6} key={idx}>
+                                <Form.Control
+                                    type={field === "domainAuthority" || field === "spamScore" ? "number" : "text"}
+                                    name={field}
+                                    value={editingBacklink ? editingBacklink[field] : newBacklink[field]}
+                                    onChange={editingBacklink
+                                        ? (e) => setEditingBacklink({ ...editingBacklink, [field]: e.target.value })
+                                        : handleInputChange
+                                    }
+                                    placeholder={field.charAt(0).toUpperCase() + field.slice(1).replace(/([A-Z])/g, ' $1')}
+                                    required={field !== "notes"}
+                                    disabled={editingBacklink && field === "url"}
+                                />
+                            </Col>
+                        ))}
+                        <Col md={12}>
+                            <Button variant={editingBacklink ? "warning" : "primary"} type="submit">
+                                {editingBacklink ? "Update Backlink" : "Add Backlink"}
+                            </Button>
+                        </Col>
+                    </Row>
+                </Form>
+            )}
+
+            <hr className="my-4" />
+
+            <h5>Search & Filter</h5>
+            <Row className="mb-3 align-items-center">
+                <Col md={3}>
+                    <Form.Control
+                        placeholder="Search by URL"
+                        value={searchUrl}
+                        onChange={(e) => setSearchUrl(e.target.value)}
+                    />
+                </Col>
+
+                <Col md={2}>
+                    <Form.Select
+                        value={filters.domainAuthority}
+                        onChange={(e) => setFilters({ ...filters, domainAuthority: e.target.value })}
+                    >
+                        <option value="">Filter by Domain Authority</option>
+                        {[...new Set(backlinks.map(b => b.domainAuthority))].sort((a, b) => a - b).map((da, i) => (
+                            <option key={i} value={da}>{da}</option>
+                        ))}
+                    </Form.Select>
+                </Col>
+
+                <Col md={2}>
+                    <Form.Select
+                        value={filters.status}
+                        onChange={(e) => setFilters({ ...filters, status: e.target.value })}
+                    >
+                        <option value="">Select status</option>
+                        <option value="Verified">Verified</option>
+                        <option value="Not Verified">Not Verified</option>
+                        <option value="Working">Working</option>
+                        <option value="Not Working">Not Working</option>
+                    </Form.Select>
+                </Col>
+
+                <Col md={2}>
+                    <Form.Control
+                        placeholder="Backlink Type"
+                        value={filters.backlinkType}
+                        onChange={(e) => setFilters({ ...filters, backlinkType: e.target.value })}
+                    />
+                </Col>
+
+                <Col md={2}>
+                    <Form.Select
+                        value={filters.niche}
+                        onChange={(e) => setFilters({ ...filters, niche: e.target.value })}
+                    >
+                        <option value="">Select Niche</option>
+                        <option value="Technology">Technology</option>
+                        <option value="Health">Health</option>
+                        <option value="Education">Education</option>
+                        <option value="Finance">Finance</option>
+                        <option value="Real Estate">Real Estate</option>
+                    </Form.Select>
+                </Col>
+
+                <Col md={1}>
+                    <Button onClick={fetchFilteredBacklinks} variant="primary" type="button">Filter</Button>
+                </Col>
+            </Row>
+
+            <Row className="mb-3">
+                <Col md={2}>
+                    <Form.Select
+                        value={itemsPerPage}
+                        onChange={(e) => {
+                            setItemsPerPage(parseInt(e.target.value));
+                            setCurrentPage(1);
+                        }}
+                    >
+                        <option value="5">Show 5</option>
+                        <option value="10">Show 10</option>
+                        <option value="20">Show 20</option>
+                        <option value="50">Show 50</option>
+                    </Form.Select>
+                </Col>
+            </Row>
 
 
-            <ul>
-                {backlinks.map((backlink) => (
-                    <li key={backlink._id}>
-                        <p>
-                            <strong>URL:</strong> {backlink.url} <br />
-                            <strong>Domain Authority:</strong> {backlink.domainAuthority} <br />
-                            <strong>Spam Score:</strong> {backlink.spamScore} <br />
-                            <strong>Backlink Type:</strong> {backlink.backlinkType} <br />
-                            <strong>Niche:</strong> {backlink.niche} <br />
-                            <strong>Status:</strong> {backlink.status} <br />
-                            <strong>Created By:</strong> {backlink.createdBy} <br />
-                            <strong>Notes:</strong> {backlink.notes} <br />
+            {filteredBacklinks.length > 0 && (
+                <>
+                    <Table striped bordered hover responsive>
+                        <thead>
+                            <tr>
+                                <th>URL</th>
+                                <th>Domain Authority</th>
+                                <th>Spam Score</th>
+                                <th>Backlink Type</th>
+                                <th>Niche</th>
+                                <th>Status</th>
+                                <th>Created By</th>
+                                <th>Notes</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {currentBacklinks.map(backlink => (
+                                <tr key={backlink._id}>
+                                    <td>{backlink.url}</td>
+                                    <td>{backlink.domainAuthority}</td>
+                                    <td>{backlink.spamScore}</td>
+                                    <td>{backlink.backlinkType}</td>
+                                    <td>{backlink.niche}</td>
+                                    <td>{backlink.status}</td>
+                                    <td>{backlink.createdBy}</td>
+                                    <td>
+                                        <span title={backlink.notes}>
+                                            {backlink.notes?.length > 20 ? backlink.notes.slice(0, 20) + '...' : backlink.notes}
+                                        </span>
+                                    </td>
 
-                            <button onClick={() => editBacklink(backlink)}>Edit</button>
-                            <button onClick={() => deleteBacklink(backlink._id)}>Delete</button>
-                        </p>
-                    </li>
-                ))}
-            </ul>
-        </div>
+                                    <td>
+                                        <Button
+                                            variant="outline-secondary"
+                                            size="sm"
+                                            onClick={() => editBacklink(backlink)}
+                                        >
+                                            Edit
+                                        </Button>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </Table>
+                    {renderPagination()}
+                </>
+            )}
+
+            {filteredBacklinks.length === 0 && (
+                <Alert variant="info">{error || 'No backlinks match your filter.'}</Alert>
+            )}
+        </Container>
     );
 };
 

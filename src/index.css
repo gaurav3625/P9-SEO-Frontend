@@ -5,9 +5,44 @@ body {
     sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+
+  background-color: #0d1117;
+  color: #c9d1d9;
+ 
 }
 
 code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
     monospace;
+}
+
+
+input,
+textarea,
+select {
+  background-color: #161b22;
+  color: #c9d1d9;
+  border: 1px solid #30363d;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #8b949e;
+}
+
+button {
+  background-color: #238637bd;
+  color: white;
+  border: none;
+}
+
+button:hover {
+  background-color: #2ea043;
+}
+
+.card,
+.list-group-item {
+  background-color: #161b22;
+  color: #c9d1d9;
+  border: 1px solid #30363d;
 }
