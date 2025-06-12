@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import axios from 'axios';
 import { Container, Form, Button, Row, Col, Alert, Table, Pagination } from 'react-bootstrap';
 import { FaPlus, FaMinus } from 'react-icons/fa';
@@ -33,6 +33,10 @@ const BacklinkManager = () => {
     const [currentPage, setCurrentPage] = useState(1);
     // const itemsPerPage = 10;
     const [itemsPerPage, setItemsPerPage] = useState(5);
+    const [file, setFile] = useState(null);
+    const [success, setSuccess] = useState('');
+
+    const fileInputRef = useRef(null);
 
 
     useEffect(() => {
@@ -49,6 +53,37 @@ const BacklinkManager = () => {
             setError('Failed to fetch backlinks.');
         }
     };
+
+    const handleFileUpload = async (e) => {
+        e.preventDefault();
+        if (!file) {
+            setError("Please select a file.");
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        try {
+            const res = await axios.post(`${API_URL}/upload`, formData, {
+                headers: { 'Content-Type': 'multipart/form-data' }
+            });
+
+            const { message, recordsAdded } = res.data;
+            // const { recordsAdded, recordsSkipped } = response.data;
+            setSuccess(res.data.message);
+            setFile(null);
+            fileInputRef.current.value = null;
+            fetchBacklinks(); // Refresh the table
+            setError('');
+            alert(`${recordsAdded} records added successfully.`); 
+        } catch (err) {
+            console.error(err);
+            setError('Failed to upload file.');
+        }
+    };
+
+
 
     const fetchFilteredBacklinks = async () => {
         setError('');
@@ -180,6 +215,7 @@ const BacklinkManager = () => {
                  {/* {showForm ? "Hide Form" : "Add Backlink"} */}
             </Button>
 
+
             {showForm && (
                 <Form onSubmit={editingBacklink ? updateBacklink : addBacklink}>
                     <Row className="g-3">
@@ -208,6 +244,15 @@ const BacklinkManager = () => {
                 </Form>
             )}
 
+            {success && <div className="alert alert-success">{success}</div>}
+
+            <Form onSubmit={handleFileUpload} className="mb-3">
+                <Form.Group controlId="formFile">
+                    <Form.Control type="file" ref = {fileInputRef} accept=".xlsx,.xls" onChange={(e) => setFile(e.target.files[0])} />
+                </Form.Group>
+                <Button variant="info" type="submit" className="mt-2">Upload Excel</Button>
+            </Form>
+            
             <hr className="my-4" />
 
             <h5>Search & Filter</h5>
