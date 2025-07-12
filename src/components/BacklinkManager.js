@@ -2,6 +2,8 @@ import React, { useRef, useState, useEffect } from 'react';
 import axios from 'axios';
 import { Container, Form, Button, Row, Col, Alert, Table, Pagination } from 'react-bootstrap';
 import { FaPlus, FaMinus } from 'react-icons/fa';
+import Select, { components } from 'react-select';
+import BacklinkForm from '../components/BacklinkForm';
 
 const API_URL = 'http://localhost:5000/api/backlinks';
 
@@ -21,23 +23,22 @@ const BacklinkManager = () => {
     const [error, setError] = useState('');
     const [searchUrl, setSearchUrl] = useState('');
     const [filters, setFilters] = useState({
-        domainAuthority: '',
-        status: '',
-        backlinkType: '',
-        niche: ''
+        status: [],
+        backlinkType: [],
+        niche: [],
+        domainAuthorityRange: []
     });
+
     const [filteredBacklinks, setFilteredBacklinks] = useState([]);
     const [filterApplied, setFilterApplied] = useState(false);
     const [showForm, setShowForm] = useState(false);
 
     const [currentPage, setCurrentPage] = useState(1);
-    // const itemsPerPage = 10;
     const [itemsPerPage, setItemsPerPage] = useState(5);
     const [file, setFile] = useState(null);
     const [success, setSuccess] = useState('');
 
     const fileInputRef = useRef(null);
-
 
     useEffect(() => {
         fetchBacklinks();
@@ -70,30 +71,35 @@ const BacklinkManager = () => {
             });
 
             const { message, recordsAdded } = res.data;
-            // const { recordsAdded, recordsSkipped } = response.data;
             setSuccess(res.data.message);
             setFile(null);
             fileInputRef.current.value = null;
-            fetchBacklinks(); // Refresh the table
+            fetchBacklinks();
             setError('');
-            alert(`${recordsAdded} records added successfully.`); 
+            alert(`${recordsAdded} records added successfully.`);
         } catch (err) {
             console.error(err);
             setError('Failed to upload file.');
         }
     };
 
-
-
     const fetchFilteredBacklinks = async () => {
         setError('');
         try {
             let params = {};
             if (searchUrl.trim()) params.url = searchUrl.trim();
-            if (filters.domainAuthority) params.domainAuthority = filters.domainAuthority;
-            if (filters.status) params.status = filters.status;
-            if (filters.backlinkType.trim()) params.backlinkType = filters.backlinkType.trim();
-            if (filters.niche) params.niche = filters.niche;
+            if (Array.isArray(filters.status) && filters.status.length) {
+                params.status = filters.status.join(',');
+            }
+            if (Array.isArray(filters.backlinkType) && filters.backlinkType.length) {
+                params.backlinkType = filters.backlinkType.join(',');
+            }
+            if (Array.isArray(filters.niche) && filters.niche.length) {
+                params.niche = filters.niche.join(',');
+            }
+            if (Array.isArray(filters.domainAuthorityRange) && filters.domainAuthorityRange.length) {
+                params.daRanges = filters.domainAuthorityRange.join(',');
+            }
 
             const noFiltersSelected = Object.keys(params).length === 0;
             if (noFiltersSelected) {
@@ -159,7 +165,12 @@ const BacklinkManager = () => {
             await fetchBacklinks();
             setEditingBacklink(null);
             setShowForm(false);
-            setFilters({ domainAuthority: '', status: '', backlinkType: '', niche: '' });
+            setFilters({
+                status: [],
+                backlinkType: [],
+                niche: [],
+                domainAuthorityRange: []
+            });
             setSearchUrl('');
             setFilterApplied(false);
         } catch (error) {
@@ -184,6 +195,48 @@ const BacklinkManager = () => {
             ))}
         </Pagination>
     );
+
+    const statusOptions = [
+        { value: 'Verified', label: 'Verified' },
+        { value: 'Not Verified', label: 'Not Verified' },
+        { value: 'Working', label: 'Working' },
+        { value: 'Not Working', label: 'Not Working' }
+    ];
+
+    const backlinkTypeOptions = [
+        { value: 'Profile Sites', label: 'Profile Sites' },
+        { value: 'Directory', label: 'Directory' },
+        { value: 'Social Bookmarking', label: 'Social Bookmarking' },
+        { value: 'Business listing', label: 'Business listing' }
+    ];
+
+    const nicheOptions = [
+        { value: 'Technology', label: 'Technology' },
+        { value: 'Health', label: 'Health' },
+        { value: 'Education', label: 'Education' },
+        { value: 'Finance', label: 'Finance' },
+        { value: 'Real Estate', label: 'Real Estate' }
+    ];
+
+    const domainAuthorityRanges = Array.from({ length: 20 }, (_, i) => {
+        const min = i * 5;
+        const max = min + 5;
+        return { value: `${min}-${max}`, label: `${min}-${max}` };
+    });
+
+    const CheckboxOption = (props) => {
+        return (
+            <components.Option {...props}>
+                <input
+                    type="checkbox"
+                    checked={props.isSelected}
+                    onChange={() => {}}
+                    style={{ marginRight: 10 }}
+                />
+                <label>{props.label}</label>
+            </components.Option>
+        );
+    };
 
     return (
         <Container className="my-4">
@@ -212,47 +265,27 @@ const BacklinkManager = () => {
                 }}
             >
                 {showForm ? <FaMinus /> : <FaPlus />}
-                 {/* {showForm ? "Hide Form" : "Add Backlink"} */}
             </Button>
 
-
             {showForm && (
-                <Form onSubmit={editingBacklink ? updateBacklink : addBacklink}>
-                    <Row className="g-3">
-                        {["url", "domainAuthority", "spamScore", "backlinkType", "niche", "status", "createdBy", "notes"].map((field, idx) => (
-                            <Col md={field === "notes" ? 12 : 6} key={idx}>
-                                <Form.Control
-                                    type={field === "domainAuthority" || field === "spamScore" ? "number" : "text"}
-                                    name={field}
-                                    value={editingBacklink ? editingBacklink[field] : newBacklink[field]}
-                                    onChange={editingBacklink
-                                        ? (e) => setEditingBacklink({ ...editingBacklink, [field]: e.target.value })
-                                        : handleInputChange
-                                    }
-                                    placeholder={field.charAt(0).toUpperCase() + field.slice(1).replace(/([A-Z])/g, ' $1')}
-                                    required={field !== "notes"}
-                                    disabled={editingBacklink && field === "url"}
-                                />
-                            </Col>
-                        ))}
-                        <Col md={12}>
-                            <Button variant={editingBacklink ? "warning" : "primary"} type="submit">
-                                {editingBacklink ? "Update Backlink" : "Add Backlink"}
-                            </Button>
-                        </Col>
-                    </Row>
-                </Form>
+                <BacklinkForm
+                    editingBacklink={editingBacklink}
+                    setEditingBacklink={setEditingBacklink}
+                    newBacklink={newBacklink}
+                    setNewBacklink={setNewBacklink}
+                    onSubmit={editingBacklink ? updateBacklink : addBacklink}
+                />
             )}
 
             {success && <div className="alert alert-success">{success}</div>}
 
             <Form onSubmit={handleFileUpload} className="mb-3">
                 <Form.Group controlId="formFile">
-                    <Form.Control type="file" ref = {fileInputRef} accept=".xlsx,.xls" onChange={(e) => setFile(e.target.files[0])} />
+                    <Form.Control type="file" ref={fileInputRef} accept=".xlsx,.xls" onChange={(e) => setFile(e.target.files[0])} />
                 </Form.Group>
                 <Button variant="info" type="submit" className="mt-2">Upload Excel</Button>
             </Form>
-            
+
             <hr className="my-4" />
 
             <h5>Search & Filter</h5>
@@ -265,51 +298,64 @@ const BacklinkManager = () => {
                     />
                 </Col>
 
-                <Col md={2}>
-                    <Form.Select
-                        value={filters.domainAuthority}
-                        onChange={(e) => setFilters({ ...filters, domainAuthority: e.target.value })}
-                    >
-                        <option value="">Filter by Domain Authority</option>
-                        {[...new Set(backlinks.map(b => b.domainAuthority))].sort((a, b) => a - b).map((da, i) => (
-                            <option key={i} value={da}>{da}</option>
-                        ))}
-                    </Form.Select>
-                </Col>
-
-                <Col md={2}>
-                    <Form.Select
-                        value={filters.status}
-                        onChange={(e) => setFilters({ ...filters, status: e.target.value })}
-                    >
-                        <option value="">Select status</option>
-                        <option value="Verified">Verified</option>
-                        <option value="Not Verified">Not Verified</option>
-                        <option value="Working">Working</option>
-                        <option value="Not Working">Not Working</option>
-                    </Form.Select>
-                </Col>
-
-                <Col md={2}>
-                    <Form.Control
-                        placeholder="Backlink Type"
-                        value={filters.backlinkType}
-                        onChange={(e) => setFilters({ ...filters, backlinkType: e.target.value })}
+                <Col md={3}>
+                    <Select
+                        isMulti
+                        closeMenuOnSelect={false}
+                        hideSelectedOptions={false}
+                        components={{ Option: CheckboxOption }}
+                        options={domainAuthorityRanges}
+                        placeholder="Select DA Range(s)"
+                        value={domainAuthorityRanges.filter(o => Array.isArray(filters.domainAuthorityRange) && filters.domainAuthorityRange.includes(o.value))}
+                        onChange={(selected) =>
+                            setFilters({ ...filters, domainAuthorityRange: selected.map(o => o.value) })
+                        }
                     />
                 </Col>
 
-                <Col md={2}>
-                    <Form.Select
-                        value={filters.niche}
-                        onChange={(e) => setFilters({ ...filters, niche: e.target.value })}
-                    >
-                        <option value="">Select Niche</option>
-                        <option value="Technology">Technology</option>
-                        <option value="Health">Health</option>
-                        <option value="Education">Education</option>
-                        <option value="Finance">Finance</option>
-                        <option value="Real Estate">Real Estate</option>
-                    </Form.Select>
+                <Col md={3}>
+                    <Select
+                        isMulti
+                        closeMenuOnSelect={false}
+                        hideSelectedOptions={false}
+                        components={{ Option: CheckboxOption }}
+                        options={statusOptions}
+                        placeholder="Select Status"
+                        value={statusOptions.filter(o => Array.isArray(filters.status) && filters.status.includes(o.value))}
+                        onChange={(selected) =>
+                            setFilters({ ...filters, status: selected.map(o => o.value) })
+                        }
+                    />
+                </Col>
+
+                <Col md={3}>
+                    <Select
+                        isMulti
+                        closeMenuOnSelect={false}
+                        hideSelectedOptions={false}
+                        components={{ Option: CheckboxOption }}
+                        options={backlinkTypeOptions}
+                        placeholder="Select Backlink Type"
+                        value={backlinkTypeOptions.filter(o => Array.isArray(filters.backlinkType) && filters.backlinkType.includes(o.value))}
+                        onChange={(selected) =>
+                            setFilters({ ...filters, backlinkType: selected.map(o => o.value) })
+                        }
+                    />
+                </Col>
+
+                <Col md={3}>
+                    <Select
+                        isMulti
+                        closeMenuOnSelect={false}
+                        hideSelectedOptions={false}
+                        components={{ Option: CheckboxOption }}
+                        options={nicheOptions}
+                        placeholder="Select Niche"
+                        value={nicheOptions.filter(o => Array.isArray(filters.niche) && filters.niche.includes(o.value))}
+                        onChange={(selected) =>
+                            setFilters({ ...filters, niche: selected.map(o => o.value) })
+                        }
+                    />
                 </Col>
 
                 <Col md={1}>
@@ -333,7 +379,6 @@ const BacklinkManager = () => {
                     </Form.Select>
                 </Col>
             </Row>
-
 
             {filteredBacklinks.length > 0 && (
                 <>
@@ -366,7 +411,6 @@ const BacklinkManager = () => {
                                             {backlink.notes?.length > 20 ? backlink.notes.slice(0, 20) + '...' : backlink.notes}
                                         </span>
                                     </td>
-
                                     <td>
                                         <Button
                                             variant="outline-secondary"
